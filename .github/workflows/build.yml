@@ -1,0 +1,42 @@
+name: Build DropShelf
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch: {}   # permite disparar el build a mano desde la pestaña Actions
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore DropShelf.csproj
+
+      - name: Build (Release)
+        run: dotnet build DropShelf.csproj -c Release --no-restore
+
+      - name: Publish (self-contained, un solo .exe)
+        run: >
+          dotnet publish DropShelf.csproj -c Release
+          -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DropShelf-win-x64
+          path: publish/DropShelf.exe
+          retention-days: 30
