@@ -1,3 +1,4 @@
+🇦🇷 Español (este documento) | 🇬🇧 [English](README.en.md)
 # DropShelf
 
 Un "peek desktop" lateral para Windows 11: vive escondido como una tira fina de
