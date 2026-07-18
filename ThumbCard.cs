@@ -25,8 +25,8 @@ internal sealed class ThumbCard : Panel
         FilePath = filePath;
         _thumb = thumb;
 
-        Width = Size;
-        Height = Size;
+        Width = CardSize;
+        Height = CardSize;
         Margin = new Padding(6);
         DoubleBuffered = true;
         Cursor = Cursors.Hand;
