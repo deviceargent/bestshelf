@@ -18,7 +18,7 @@ internal sealed class ThumbCard : Panel
     private bool _mouseDown;
     private bool _hover;
 
-    private const int Size = 76;
+    private const int CardSize = 76;
 
     internal ThumbCard(string filePath, Image thumb)
     {
