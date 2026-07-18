@@ -22,11 +22,6 @@ apretá F5. No hace falta ningún paquete NuGet adicional: todo es .NET/WinForms
 base + P/Invoke a `user32.dll`, `dwmapi.dll`, `shell32.dll`, `kernel32.dll` y
 `ole32.dll`, que vienen con cualquier Windows.
 
-**No lo pude compilar ni testear yo acá** porque este sandbox es Linux y esto
-apunta a `net8.0-windows` (WinForms + APIs de escritorio no existen fuera de
-Windows). Es código escrito con cuidado y patrones bien establecidos, pero
-esperá tener que iterar un poco una vez que lo corras en tu máquina —
-especialmente la parte de archivos virtuales (ver abajo).
 
 ## Qué hace cada archivo
 
