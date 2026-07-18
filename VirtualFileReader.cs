@@ -29,7 +29,7 @@ internal static class VirtualFileReader
     /// Devuelve null si el origen no trae este formato (ej: viene de un Explorador normal,
     /// en cuyo caso hay que usar DataFormats.FileDrop, que sí es un archivo real).
     /// </summary>
-    internal static List<VirtualFile>? TryReadVirtualFiles(IDataObject wfData)
+    internal static List<VirtualFile>? TryReadVirtualFiles(System.Windows.Forms.IDataObject wfData)
     {
         if (wfData is not ComIDataObject comData) return null;
         if (!HasFormat(comData, CFSTR_FILEDESCRIPTORW)) return null;
