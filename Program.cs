@@ -9,7 +9,7 @@ internal static class Program
         using var mutex = new Mutex(true, "DropShelf.SingleInstance.Mutex", out bool isNew);
         if (!isNew)
         {
-            MessageBox.Show("DropShelf ya está corriendo (mirá cerca del borde izquierdo de la pantalla).",
+            MessageBox.Show(Localizer.T("msg.alreadyRunning"),
                 "DropShelf", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }

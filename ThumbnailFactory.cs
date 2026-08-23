@@ -59,7 +59,12 @@ internal static class ThumbnailFactory
         return bmp;
     }
 
-    private static Image GetShellIcon(string filePath, int size)
+    /// <summary>
+    /// Ícono de shell para un path existente (archivo o carpeta). Con pad=true lo
+    /// encoge con margen (estética de tarjeta); con pad=false ocupa todo el lienzo
+    /// (íconos chicos de la tira de ubicaciones).
+    /// </summary>
+    internal static Image GetShellIcon(string filePath, int size, bool padIcon = true)
     {
         var shfi = new SHFILEINFO();
         uint flags = SHGFI_ICON | SHGFI_LARGEICON;
@@ -67,19 +72,58 @@ internal static class ThumbnailFactory
 
         if (result != IntPtr.Zero && shfi.hIcon != IntPtr.Zero)
         {
-            using var icon = Icon.FromHandle(shfi.hIcon);
-            var bmp = new Bitmap(size, size);
-            using (var g = Graphics.FromImage(bmp))
+            try
             {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                int margin = size / 4;
-                g.DrawIcon(icon, new Rectangle(margin, margin, size - margin * 2, size - margin * 2));
+                using var icon = Icon.FromHandle(shfi.hIcon);
+                return IconToBitmap(icon, size, padIcon);
             }
-            DestroyIcon(shfi.hIcon);
-            return bmp;
+            finally
+            {
+                DestroyIcon(shfi.hIcon);
+            }
         }
 
         // Último recurso: un cuadrado gris liso.
+        return FallbackBitmap(size);
+    }
+
+    /// <summary>Ícono de stock del sistema (SIID_*) para elementos sin path real.</summary>
+    internal static Image GetStockIcon(int siid, int size)
+    {
+        var info = new NativeMethods.SHSTOCKICONINFO();
+        info.cbSize = (uint)Marshal.SizeOf<NativeMethods.SHSTOCKICONINFO>();
+        int hr = NativeMethods.SHGetStockIconInfo((uint)siid, NativeMethods.SHGSI_ICON, ref info);
+
+        if (hr == 0 && info.hIcon != IntPtr.Zero)
+        {
+            try
+            {
+                using var icon = Icon.FromHandle(info.hIcon);
+                return IconToBitmap(icon, size, padIcon: false);
+            }
+            finally
+            {
+                DestroyIcon(info.hIcon);
+            }
+        }
+
+        return FallbackBitmap(size);
+    }
+
+    private static Bitmap IconToBitmap(Icon icon, int size, bool padIcon)
+    {
+        var bmp = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            int margin = padIcon ? size / 4 : 0;
+            g.DrawIcon(icon, new Rectangle(margin, margin, size - margin * 2, size - margin * 2));
+        }
+        return bmp;
+    }
+
+    private static Bitmap FallbackBitmap(int size)
+    {
         var fallback = new Bitmap(size, size);
         using (var g = Graphics.FromImage(fallback))
             g.Clear(Color.FromArgb(70, 70, 75));

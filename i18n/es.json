@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf ya está corriendo (mirá cerca del borde izquierdo de la pantalla).",
+  "ui.hint": "Soltá\nacá",
+  "menu.open": "Abrir",
+  "menu.showInFolder": "Ver en carpeta",
+  "menu.copy": "Copiar al portapapeles",
+  "menu.remove": "Quitar del shelf"
+}

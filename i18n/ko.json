@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf가 이미 실행 중입니다(화면 왼쪽 가장자리를 확인하세요).",
+  "ui.hint": "여기에\n놓기",
+  "menu.open": "열기",
+  "menu.showInFolder": "폴더에 표시",
+  "menu.copy": "클립보드에 복사",
+  "menu.remove": "선반에서 제거"
+}

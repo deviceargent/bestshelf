@@ -7,13 +7,18 @@ internal sealed class ShelfForm : Form
 {
     // --- Geometría ---
     private const int CollapsedWidth = 7;
-    private const int ExpandedWidth = 230;
+    private const int ExpandedWidth = 288;
     private const int PanelHeight = 460;
+    private const int LocationsWidth = 48;
     private const int AnimStepMs = 12;
     private const int AnimStepPx = 18;
     private const int CollapseDelayMs = 350;
 
+    // Marca en el DataObject para reconocer drags originados en nuestras propias tarjetas.
+    internal const string InternalDragFormat = "DropShelf.InternalDrag";
+
     private readonly FlowLayoutPanel _flow;
+    private readonly FlowLayoutPanel _locations;
     private readonly Label _hint;
     private readonly System.Windows.Forms.Timer _animTimer = new() { Interval = AnimStepMs };
     private readonly System.Windows.Forms.Timer _collapseTimer = new() { Interval = CollapseDelayMs };
@@ -52,7 +57,7 @@ internal sealed class ShelfForm : Form
         _hint = new Label
         {
             Dock = DockStyle.Fill,
-            Text = "Soltá\nacá",
+            Text = Localizer.T("ui.hint"),
             ForeColor = Color.FromArgb(210, 210, 215),
             TextAlign = ContentAlignment.MiddleCenter,
             Font = new Font("Segoe UI Semibold", 8f),
@@ -60,8 +65,31 @@ internal sealed class ShelfForm : Form
         };
         Controls.Add(_hint);
 
+        // --- Tira vertical de ubicaciones (estilo panel de navegación del Explorador) ---
+        _locations = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left,
+            Width = LocationsWidth,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = false,
+            BackColor = Color.Transparent,
+            Visible = false
+        };
+        foreach (var button in BuildLocationButtons())
+            _locations.Controls.Add(button);
+        Controls.Add(_locations);
+
         _animTimer.Tick += AnimTimer_Tick;
-        _collapseTimer.Tick += (_, _) => { _collapseTimer.Stop(); if (!_internalDragActive) Collapse(); };
+        _collapseTimer.Tick += (_, _) =>
+        {
+            // Los hijos (tarjetas) son HWNDs propios: entrar en una tarjeta dispara
+            // MouseLeave del panel aunque el cursor siga adentro. Si el cursor sigue
+            // dentro del cliente, no colapsamos y esperamos al próximo tick.
+            if (ClientRectangle.Contains(PointToClient(Cursor.Position))) return;
+            _collapseTimer.Stop();
+            if (!_internalDragActive) Collapse();
+        };
 
         MouseEnter += (_, _) => { _collapseTimer.Stop(); Expand(); };
         MouseLeave += (_, _) => _collapseTimer.Start();
@@ -122,6 +150,7 @@ internal sealed class ShelfForm : Form
         if (_isExpanded) return;
         _isExpanded = true;
         _hint.Visible = false;
+        _locations.Visible = true;
         _flow.Visible = true;
         _targetWidth = ExpandedWidth;
         _animTimer.Start();
@@ -132,6 +161,7 @@ internal sealed class ShelfForm : Form
         if (!_isExpanded) return;
         _isExpanded = false;
         _flow.Visible = false;
+        _locations.Visible = false;
         _hint.Visible = _flow.Controls.Count == 0;
         _targetWidth = CollapsedWidth;
         _animTimer.Start();
@@ -163,8 +193,11 @@ internal sealed class ShelfForm : Form
         _collapseTimer.Stop();
         Expand();
 
-        bool hasRealFiles = e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
-        bool hasVirtualFiles = e.Data != null && VirtualFileReader.TryReadVirtualFiles(e.Data) != null;
+        bool isInternal = e.Data?.GetDataPresent(InternalDragFormat) == true;
+        bool hasRealFiles = !isInternal && e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
+        // En DragEnter solo preguntamos si el formato está presente (QueryGetData);
+        // leer los bytes completos ocurre recién en el Drop.
+        bool hasVirtualFiles = !isInternal && e.Data != null && VirtualFileReader.HasVirtualFiles(e.Data);
         e.Effect = (hasRealFiles || hasVirtualFiles) ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
@@ -172,24 +205,34 @@ internal sealed class ShelfForm : Form
     {
         if (e.Data == null) return;
 
-        // Caso 1: archivo real (viene del Explorador, o ya estaba en disco)
-        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        try
         {
-            if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            // Soltar una tarjeta nuestra sobre el shelf: no-op (evita duplicar el archivo).
+            if (e.Data.GetDataPresent(InternalDragFormat)) return;
+
+            // Caso 1: archivo real (viene del Explorador, o ya estaba en disco)
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
             {
-                foreach (var path in paths)
-                    ImportExistingFile(path);
+                if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+                {
+                    foreach (var path in paths)
+                        ImportExistingFile(path);
+                }
+            }
+            else
+            {
+                // Caso 2: archivo virtual (imagen arrastrada desde el navegador)
+                var virtualFiles = VirtualFileReader.TryReadVirtualFiles(e.Data);
+                if (virtualFiles != null)
+                {
+                    foreach (var vf in virtualFiles)
+                        SaveVirtualFile(vf);
+                }
             }
         }
-        else
+        catch
         {
-            // Caso 2: archivo virtual (imagen arrastrada desde el navegador)
-            var virtualFiles = VirtualFileReader.TryReadVirtualFiles(e.Data);
-            if (virtualFiles != null)
-            {
-                foreach (var vf in virtualFiles)
-                    SaveVirtualFile(vf);
-            }
+            // Un drop que falla (formato inesperado, COM enojado) no debe tirar abajo la app.
         }
 
         _collapseTimer.Start();
@@ -199,41 +242,57 @@ internal sealed class ShelfForm : Form
 
     private void SaveVirtualFile(VirtualFileReader.VirtualFile vf)
     {
-        string dest = UniquePath(Path.Combine(_shelfFolder, vf.FileName));
-        File.WriteAllBytes(dest, vf.Content);
-        AddCard(dest);
+        string? dest = ShelfFiles.SaveVirtualInto(_shelfFolder, vf);
+        if (dest != null) AddCard(dest);
     }
 
     private void ImportExistingFile(string sourcePath)
     {
+        string? dest = ShelfFiles.ImportInto(_shelfFolder, sourcePath);
+        if (dest != null) AddCard(dest);
+    }
+
+    /// <summary>
+    /// Ubicaciones fijas de la tira lateral: carpetas conocidas del usuario como
+    /// destinos de drop, y "Este equipo" como separador visual sin acción.
+    /// Orden: Escritorio / Descargas / Documentos | [PC] | Imágenes.
+    /// </summary>
+    private List<LocationButton> BuildLocationButtons()
+    {
+        var buttons = new List<LocationButton>();
+
+        void Add(string? folder, Image? icon) => buttons.Add(new LocationButton(folder, icon));
+
+        string? desktop = SafeFolderPath(Environment.SpecialFolder.Desktop);
+        if (desktop != null) Add(desktop, ThumbnailFactory.GetShellIcon(desktop, 32, padIcon: false));
+
+        string? downloads = NativeMethods.GetKnownFolderPath(NativeMethods.FOLDERID_Downloads);
+        if (downloads != null && Directory.Exists(downloads))
+            Add(downloads, ThumbnailFactory.GetShellIcon(downloads, 32, padIcon: false));
+
+        string? documents = SafeFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (documents != null) Add(documents, ThumbnailFactory.GetShellIcon(documents, 32, padIcon: false));
+
+        // Separador visual: ícono de "Este equipo", placeholder sin acción ni etiqueta.
+        Add(null, ThumbnailFactory.GetStockIcon(NativeMethods.SIID_COMPUTER, 32));
+
+        string? pictures = SafeFolderPath(Environment.SpecialFolder.MyPictures);
+        if (pictures != null) Add(pictures, ThumbnailFactory.GetShellIcon(pictures, 32, padIcon: false));
+
+        return buttons;
+    }
+
+    private static string? SafeFolderPath(Environment.SpecialFolder folder)
+    {
         try
         {
-            if (Directory.Exists(sourcePath)) return; // no manejamos carpetas, solo archivos
-            string dest = UniquePath(Path.Combine(_shelfFolder, Path.GetFileName(sourcePath)));
-            File.Copy(sourcePath, dest, overwrite: false);
-            AddCard(dest);
+            string path = Environment.GetFolderPath(folder);
+            return !string.IsNullOrEmpty(path) && Directory.Exists(path) ? path : null;
         }
         catch
         {
-            // archivo bloqueado / permisos / lo que sea: lo ignoramos silenciosamente,
-            // no vale la pena romper la experiencia por un archivo puntual.
+            return null;
         }
-    }
-
-    private static string UniquePath(string path)
-    {
-        if (!File.Exists(path)) return path;
-        string dir = Path.GetDirectoryName(path)!;
-        string name = Path.GetFileNameWithoutExtension(path);
-        string ext = Path.GetExtension(path);
-        int i = 1;
-        string candidate;
-        do
-        {
-            candidate = Path.Combine(dir, $"{name} ({i}){ext}");
-            i++;
-        } while (File.Exists(candidate));
-        return candidate;
     }
 
     private void LoadExistingFiles()
@@ -256,6 +315,7 @@ internal sealed class ShelfForm : Form
         };
         card.DragStarted += (_, _) => { _internalDragActive = true; _collapseTimer.Stop(); };
         card.DragEnded += (_, _) => { _internalDragActive = false; _collapseTimer.Start(); };
+        card.MouseEnter += (_, _) => { _collapseTimer.Stop(); Expand(); };
 
         _flow.Controls.Add(card);
         _flow.Controls.SetChildIndex(card, 0); // más nuevo primero

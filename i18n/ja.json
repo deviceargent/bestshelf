@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelfがすでに実行されています（画面の左端付近を確認してください）。",
+  "ui.hint": "ここに\nドロップ",
+  "menu.open": "開く",
+  "menu.showInFolder": "フォルダー内で表示",
+  "menu.copy": "クリップボードにコピー",
+  "menu.remove": "シェルフから削除"
+}

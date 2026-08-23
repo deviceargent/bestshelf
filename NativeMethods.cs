@@ -116,4 +116,56 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern bool GetCursorPos(out POINT lpPoint);
+
+    // ---------- Carpetas conocidas (Descargas no existe en SpecialFolder) ----------
+
+    internal static readonly Guid FOLDERID_Downloads = new("374DE290-123F-4565-9164-39C4925E467B");
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath(in Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr pszPath);
+
+    [DllImport("ole32.dll")]
+    private static extern void CoTaskMemFree(IntPtr pv);
+
+    /// <summary>Resuelve la ruta real de una carpeta conocida. Null si falla.</summary>
+    internal static string? GetKnownFolderPath(Guid knownFolder)
+    {
+        try
+        {
+            int hr = SHGetKnownFolderPath(knownFolder, 0, IntPtr.Zero, out IntPtr ptr);
+            if (hr != 0) return null;
+            try
+            {
+                return Marshal.PtrToStringUni(ptr);
+            }
+            finally
+            {
+                CoTaskMemFree(ptr);
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // ---------- Íconos de stock del shell (ej: "Este equipo") ----------
+
+    internal const int SIID_COMPUTER = 15; // el ícono de "Este equipo"
+    internal const uint SHGSI_ICON = 0x100;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct SHSTOCKICONINFO
+    {
+        public uint cbSize;
+        public IntPtr hIcon;
+        public int iSysImageIndex;
+        public int iIcon;
+        public uint wFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szPath;
+    }
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    internal static extern int SHGetStockIconInfo(uint siid, uint uFlags, ref SHSTOCKICONINFO psii);
 }

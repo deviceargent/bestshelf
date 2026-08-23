@@ -34,9 +34,25 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o publish
 
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "installer\DropShelf.iss"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: DropShelf-win-x64
           path: publish/DropShelf.exe
+          retention-days: 30
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DropShelf-Setup
+          path: installer/Dist/*.exe
           retention-days: 30

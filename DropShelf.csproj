@@ -10,8 +10,11 @@
     <AssemblyName>DropShelf</AssemblyName>
     <RootNamespace>DropShelf</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="i18n\*.json" />
+  </ItemGroup>
 
 </Project>

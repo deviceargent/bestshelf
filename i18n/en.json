@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf is already running (check near the left edge of your screen).",
+  "ui.hint": "Drop\nhere",
+  "menu.open": "Open",
+  "menu.showInFolder": "Show in folder",
+  "menu.copy": "Copy to clipboard",
+  "menu.remove": "Remove from shelf"
+}

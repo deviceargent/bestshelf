@@ -33,11 +33,11 @@ internal sealed class ThumbCard : Panel
         BackColor = Color.Transparent;
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Abrir", null, (_, _) => OpenFile());
-        menu.Items.Add("Ver en carpeta", null, (_, _) => ShowInExplorer());
-        menu.Items.Add("Copiar al portapapeles", null, (_, _) => CopyToClipboard());
+        menu.Items.Add(Localizer.T("menu.open"), null, (_, _) => OpenFile());
+        menu.Items.Add(Localizer.T("menu.showInFolder"), null, (_, _) => ShowInExplorer());
+        menu.Items.Add(Localizer.T("menu.copy"), null, (_, _) => CopyToClipboard());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quitar del shelf", null, (_, _) => RemoveRequested?.Invoke(this, EventArgs.Empty));
+        menu.Items.Add(Localizer.T("menu.remove"), null, (_, _) => RemoveRequested?.Invoke(this, EventArgs.Empty));
         ContextMenuStrip = menu;
 
         MouseEnter += (_, _) => { _hover = true; Invalidate(); };
@@ -71,28 +71,73 @@ internal sealed class ThumbCard : Panel
 
         DragStarted?.Invoke(this, EventArgs.Empty);
         var data = new DataObject(DataFormats.FileDrop, new[] { FilePath });
+        // Marcamos el drag como interno para que el shelf lo reconozca como no-op.
+        data.SetData(ShelfForm.InternalDragFormat, true);
+
+        // Preferimos mover (no copiar): el Explorador respeta este hint, así que soltar
+        // en otra carpeta traslada el archivo y lo saca definitivamente del shelf.
+        using var preferred = new MemoryStream(4);
+        preferred.Write(BitConverter.GetBytes((int)DragDropEffects.Move), 0, 4);
+        preferred.Position = 0;
+        data.SetData("Preferred DropEffect", preferred);
+
         DoDragDrop(data, DragDropEffects.Copy | DragDropEffects.Move);
         DragEnded?.Invoke(this, EventArgs.Empty);
+
+        // Si el destino movió el archivo fuera del shelf, acá ya no existe: la tarjeta desaparece.
+        if (!File.Exists(FilePath))
+            RemoveRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _thumb.Dispose();
+            ContextMenuStrip?.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     private void OpenFile()
     {
         if (!File.Exists(FilePath)) return;
-        var psi = new System.Diagnostics.ProcessStartInfo(FilePath) { UseShellExecute = true };
-        System.Diagnostics.Process.Start(psi);
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(FilePath) { UseShellExecute = true };
+            System.Diagnostics.Process.Start(psi);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // sin asociación para esta extensión: nada que hacer.
+        }
     }
 
     private void ShowInExplorer()
     {
         if (!File.Exists(FilePath)) return;
-        System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{FilePath}\"");
+        try
+        {
+            System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{FilePath}\"");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // explorer no disponible: noop.
+        }
     }
 
     private void CopyToClipboard()
     {
         if (!File.Exists(FilePath)) return;
         var files = new System.Collections.Specialized.StringCollection { FilePath };
-        Clipboard.SetFileDropList(files);
+        try
+        {
+            Clipboard.SetFileDropList(files);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // otro proceso tiene el portapapeles ocupado: reintento manual.
+        }
     }
 
     protected override void OnPaint(PaintEventArgs e)

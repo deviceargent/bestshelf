@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf è già in esecuzione (guarda vicino al bordo sinistro dello schermo).",
+  "ui.hint": "Trascina\nqui",
+  "menu.open": "Apri",
+  "menu.showInFolder": "Mostra nella cartella",
+  "menu.copy": "Copia negli appunti",
+  "menu.remove": "Rimuovi dallo scaffale"
+}

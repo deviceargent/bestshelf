@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf läuft bereits (schauen Sie am linken Bildschirmrand).",
+  "ui.hint": "Hier\nablegen",
+  "menu.open": "Öffnen",
+  "menu.showInFolder": "Im Ordner anzeigen",
+  "menu.copy": "In die Zwischenablage kopieren",
+  "menu.remove": "Aus dem Regal entfernen"
+}

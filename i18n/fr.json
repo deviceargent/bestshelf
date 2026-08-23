@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf est déjà en cours d'exécution (regardez près du bord gauche de l'écran).",
+  "ui.hint": "Déposez\nici",
+  "menu.open": "Ouvrir",
+  "menu.showInFolder": "Afficher dans le dossier",
+  "menu.copy": "Copier dans le presse-papiers",
+  "menu.remove": "Retirer de l'étagère"
+}

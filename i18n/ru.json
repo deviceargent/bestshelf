@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf уже запущен (ищите его у левого края экрана).",
+  "ui.hint": "Перетащите\nсюда",
+  "menu.open": "Открыть",
+  "menu.showInFolder": "Показать в папке",
+  "menu.copy": "Копировать в буфер обмена",
+  "menu.remove": "Убрать с полки"
+}

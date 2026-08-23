@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "DropShelf 已在运行（请查看屏幕左边缘附近）。",
+  "ui.hint": "拖放\n到此处",
+  "menu.open": "打开",
+  "menu.showInFolder": "在文件夹中显示",
+  "menu.copy": "复制到剪贴板",
+  "menu.remove": "从架子中移除"
+}

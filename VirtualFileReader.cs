@@ -25,26 +25,53 @@ internal static class VirtualFileReader
     internal record VirtualFile(string FileName, byte[] Content);
 
     /// <summary>
+    /// Pregunta barata: ¿el IDataObject trae el formato de archivos virtuales?
+    /// Solo hace QueryGetData, no lee ningún byte. Para usar en DragEnter;
+    /// los contenidos se leen recién en el Drop con TryReadVirtualFiles.
+    /// </summary>
+    internal static bool HasVirtualFiles(System.Windows.Forms.IDataObject wfData)
+    {
+        if (wfData is not ComIDataObject comData) return false;
+        try
+        {
+            return HasFormat(comData, CFSTR_FILEDESCRIPTORW);
+        }
+        catch
+        {
+            // COM puede lanzar si el origen ya no está vivo.
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Intenta extraer archivos virtuales del IDataObject de un evento de drag&drop.
     /// Devuelve null si el origen no trae este formato (ej: viene de un Explorador normal,
     /// en cuyo caso hay que usar DataFormats.FileDrop, que sí es un archivo real).
     /// </summary>
     internal static List<VirtualFile>? TryReadVirtualFiles(System.Windows.Forms.IDataObject wfData)
     {
-        if (wfData is not ComIDataObject comData) return null;
-        if (!HasFormat(comData, CFSTR_FILEDESCRIPTORW)) return null;
-
-        var names = ReadFileNames(comData);
-        if (names.Count == 0) return null;
-
-        var results = new List<VirtualFile>(names.Count);
-        for (int i = 0; i < names.Count; i++)
+        try
         {
-            byte[]? bytes = ReadFileContents(comData, i);
-            if (bytes != null)
-                results.Add(new VirtualFile(SanitizeFileName(names[i]), bytes));
+            if (wfData is not ComIDataObject comData) return null;
+            if (!HasFormat(comData, CFSTR_FILEDESCRIPTORW)) return null;
+
+            var names = ReadFileNames(comData);
+            if (names.Count == 0) return null;
+
+            var results = new List<VirtualFile>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+            {
+                byte[]? bytes = ReadFileContents(comData, i);
+                if (bytes != null)
+                    results.Add(new VirtualFile(SanitizeFileName(names[i]), bytes));
+            }
+            return results.Count > 0 ? results : null;
         }
-        return results.Count > 0 ? results : null;
+        catch
+        {
+            // Cualquier fallo de COM (origen muerto, formato inesperado) => null.
+            return null;
+        }
     }
 
     private static bool HasFormat(ComIDataObject comData, string format)
@@ -142,25 +169,21 @@ internal static class VirtualFileReader
 
     private static byte[] ReadAllFromIStream(IStream stream)
     {
-        var statBuf = new System.Runtime.InteropServices.ComTypes.STATSTG[1];
-        stream.Stat(out statBuf[0], 0);
-        long size = statBuf[0].cbSize;
-
-        var buffer = new byte[size];
+        // No confiamos en cbSize del Stat: algunos orígenes reportan 0 (o un valor
+        // enorme) y pedir STATSTG con nombre filtra memoria (pwcsName nunca se
+        // libera). Leemos por chunks hasta EOF y armamos el buffer al vuelo.
+        using var output = new MemoryStream();
+        var buffer = new byte[65536];
         IntPtr bytesReadPtr = Marshal.AllocHGlobal(sizeof(int));
         try
         {
-            int chunk = 4096;
-            int offset = 0;
-            var tmp = new byte[chunk];
-            while (offset < size)
+            while (true)
             {
-                int toRead = (int)Math.Min(chunk, size - offset);
-                stream.Read(tmp, toRead, bytesReadPtr);
+                stream.Read(buffer, buffer.Length, bytesReadPtr);
                 int read = Marshal.ReadInt32(bytesReadPtr);
                 if (read <= 0) break;
-                Array.Copy(tmp, 0, buffer, offset, read);
-                offset += read;
+                output.Write(buffer, 0, read);
+                if (output.Length > int.MaxValue) throw new IOException("Archivo virtual demasiado grande.");
             }
         }
         finally
@@ -168,7 +191,7 @@ internal static class VirtualFileReader
             Marshal.FreeHGlobal(bytesReadPtr);
             Marshal.ReleaseComObject(stream);
         }
-        return buffer;
+        return output.ToArray();
     }
 
     private static byte[] ReadAllFromHGlobal(IntPtr hGlobal)

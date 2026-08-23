@@ -1,0 +1,9 @@
+{
+  "app.name": "DropShelf",
+  "msg.alreadyRunning": "O DropShelf já está em execução (veja perto da borda esquerda da tela).",
+  "ui.hint": "Solte\naqui",
+  "menu.open": "Abrir",
+  "menu.showInFolder": "Mostrar na pasta",
+  "menu.copy": "Copiar para a área de transferência",
+  "menu.remove": "Remover da prateleira"
+}
